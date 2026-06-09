@@ -1,0 +1,11 @@
+# 构建产物 / 缓存，不打进镜像
+__pycache__/
+*.pyc
+.idea/
+.git/
+.env
+
+# 运行时生成的临时文件
+ui_scene_*.mp4
+ui_voice_*.mp3
+final_output_ui.mp4

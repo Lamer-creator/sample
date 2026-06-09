@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI影视创作平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 全局动画预设 */
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body {
+            background-color: #f5f7fa;
+            font-family: "PingFang SC",Microsoft YaHei,sans-serif;
+        }
+        /* 弹窗弹出动画 */
+        .modal-fade-in{
+            animation: fadeScale 0.3s ease forwards;
+        }
+        @keyframes fadeScale {
+            0%{opacity:0;transform:translate(-50%,-50%) scale(0.9);}
+            100%{opacity:1;transform:translate(-50%,-50%) scale(1);}
+        }
+        /* 遮罩渐入 */
+        .mask-fade{
+            animation: maskIn 0.3s ease;
+        }
+        @keyframes maskIn {
+            from{opacity:0;}
+            to{opacity:1;}
+        }
+        /* 按钮悬浮上浮动画 */
+        .btn-up{transition: all 0.25s ease;}
+        .btn-up:hover{transform: translateY(-3px);box-shadow: 0 8px 20px rgba(22,93,255,0.18);}
+        /* 卡片悬浮动效 */
+        .card-hover{transition: all 0.3s ease;}
+        .card-hover:hover{transform: translateY(-5px);box-shadow: 0 10px 30px rgba(0,0,0,0.08);}
+        /* 加载渐变转圈动画 */
+        .load-rotate{animation: rotate 1.2s linear infinite;}
+        @keyframes rotate{100%{transform:rotate(360deg);}}
+        /* 文字逐态跳动动画 */
+        .text-flow{animation: flowText 1.5s ease infinite alternate;}
+        @keyframes flowText{from{opacity:0.7;}to{opacity:1;}}
+        /* 滚动条美化 */
+        ::-webkit-scrollbar{width:6px;height:6px;}
+        ::-webkit-scrollbar-thumb{background:#d1d9e6;border-radius:3px;}
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        main: '#165DFF',
+                        soft: '#e8f0fe',
+                        grayText: '#64748b'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body>
+
+<!-- ========== 第一层：首页主界面 ========== -->
+<div class="w-full min-h-screen px-6 py-10 lg:px-20">
+    <!-- 顶部导航 -->
+    <header class="flex justify-between items-center mb-16">
+        <div class="flex items-center gap-3">
+            <i class="fa-solid fa-film text-main text-2xl"></i>
+            <h2 class="text-[24px] font-bold text-gray-800">AI智能影视创作</h2>
+        </div>
+        <button onclick="openTemplateModal()" class="px-5 py-2 bg-soft text-main rounded-full btn-up text-sm font-medium">
+            <i class="fa-solid fa-book-open mr-2"></i>创作模板库
+        </button>
+    </header>
+
+    <!-- 首页主体创作区 -->
+    <div class="max-w-3xl mx-auto bg-white rounded-3xl p-8 shadow-sm">
+        <h3 class="text-xl font-semibold text-gray-800 mb-2">自定义影视创作</h3>
+        <p class="text-grayText text-sm mb-6">填写画面、人物、氛围描述，自动生成15秒写实短视频</p>
+        
+        <textarea id="userPrompt" rows="7" placeholder="输入你的影视创意描述，例如：城市黄昏街道，行人慢走，暖色调纪实风格，电影质感..."
+        class="w-full p-4 bg-[#f8f9fb] rounded-xl border border-gray-100 focus:border-main focus:outline-none resize-none text-sm">
+        </textarea>
+
+        <!-- 画面比例选择 -->
+        <div class="flex items-center gap-3 mt-5">
+            <span class="text-sm text-gray-700 font-medium"><i class="fa-solid fa-crop-simple mr-1 text-main"></i>画面比例</span>
+            <div id="ratioGroup" class="flex gap-2">
+                <button type="button" data-ratio="16:9" class="ratio-btn px-4 py-1.5 rounded-full text-sm border transition">
+                    <i class="fa-solid fa-tv mr-1"></i>横屏 16:9
+                </button>
+                <button type="button" data-ratio="9:16" class="ratio-btn px-4 py-1.5 rounded-full text-sm border transition">
+                    <i class="fa-solid fa-mobile-screen mr-1"></i>竖屏 9:16
+                </button>
+                <button type="button" data-ratio="1:1" class="ratio-btn px-4 py-1.5 rounded-full text-sm border transition">
+                    <i class="fa-solid fa-square mr-1"></i>方形 1:1
+                </button>
+            </div>
+        </div>
+
+        <div class="flex gap-4 mt-6">
+            <button onclick="openCreateModal()" class="flex-1 py-3 bg-main text-white rounded-xl font-medium btn-up">
+                <i class="fa-solid fa-magic mr-2"></i>一键生成影视短片
+            </button>
+        </div>
+        <p class="text-xs text-grayText mt-4 text-center">生成时长约3-5分钟，自动完成剧本/视频/配音全流程</p>
+    </div>
+</div>
+
+
+<!-- ========== 全局遮罩层 ========== -->
+<div id="globalMask" class="fixed inset-0 bg-black/40 hidden z-30 mask-fade"></div>
+
+
+<!-- ========== 第二层嵌套弹窗：创作模板库（带视频预览） ========== -->
+<div id="templateModal" class="fixed left-1/2 top-1/2 w-[90%] max-w-4xl max-h-[85vh] bg-white rounded-2xl shadow-2xl z-40 hidden modal-fade-in overflow-hidden">
+    <!-- 弹窗头部 -->
+    <div class="px-8 py-5 border-b border-gray-100 flex justify-between items-center">
+        <h4 class="text-lg font-semibold text-gray-800">热门影视模板（点击一键选用）</h4>
+        <button onclick="closeTemplateModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <!-- 模板列表 带预览 -->
+    <div class="p-6 overflow-y-auto max-h-[70vh] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        
+        <!-- 模板1 -->
+        <div onclick="fillPrompt('雨夜城市街头，黑衣特工撑伞独行，冷色调氛围感，写实电影4K画质，低沉情绪')" class="border border-gray-100 rounded-xl overflow-hidden card-hover cursor-pointer">
+            <div class="w-full h-40 bg-[#f1f5ff] flex items-center justify-center">
+                <video src="/media/雨夜特工.mp4" autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+            </div>
+            <div class="p-3">
+                <p class="font-medium text-gray-800 text-sm">都市特工短片</p>
+                <p class="text-xs text-grayText mt-1">冷调氛围感电影风</p>
+            </div>
+        </div>
+
+        <!-- 模板2 -->
+        <div onclick="fillPrompt('山间清晨森林，阳光穿透树叶，溪流缓缓流动，治愈清新风景，高清自然写实画面')" class="border border-gray-100 rounded-xl overflow-hidden card-hover cursor-pointer">
+            <div class="w-full h-40 bg-[#f1f5ff] flex items-center justify-center">
+                <video src="/media/ai_scene_3.mp4" autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+            </div>
+            <div class="p-3">
+                <p class="font-medium text-gray-800 text-sm">森系治愈风景</p>
+                <p class="text-xs text-grayText mt-1">自然清新治愈风</p>
+            </div>
+        </div>
+
+        <!-- 模板3 -->
+        <div onclick="fillPrompt('城市日落黄昏，街边行人漫步，暖黄色光影，日常纪实生活短片')" class="border border-gray-100 rounded-xl overflow-hidden card-hover cursor-pointer">
+            <div class="w-full h-40 bg-[#f1f5ff] flex items-center justify-center">
+                <video src="/media/黄昏城市日常.mp4" autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+            </div>
+            <div class="p-3">
+                <p class="font-medium text-gray-800 text-sm">黄昏城市日常</p>
+                <p class="text-xs text-grayText mt-1">温暖纪实生活风</p>
+            </div>
+        </div>
+
+        <!-- 模板4 -->
+        <div onclick="fillPrompt('复古老街巷，老旧建筑，傍晚烟火气息，怀旧复古写实短视频')" class="border border-gray-100 rounded-xl overflow-hidden card-hover cursor-pointer">
+            <div class="w-full h-40 bg-[#f1f5ff] flex items-center justify-center">
+                <video src="/media/复古老街怀旧.mp4" autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+            </div>
+            <div class="p-3">
+                <p class="font-medium text-gray-800 text-sm">复古老街怀旧</p>
+                <p class="text-xs text-grayText mt-1">复古烟火氛围感</p>
+            </div>
+        </div>
+
+        <!-- 模板5 -->
+        <div onclick="fillPrompt('海边落日沙滩，海风轻拂，安静休闲氛围，唯美海景写实短片')" class="border border-gray-100 rounded-xl overflow-hidden card-hover cursor-pointer">
+            <div class="w-full h-40 bg-[#f1f5ff] flex items-center justify-center">
+                <video src="/media/海边唯美落日.mp4" autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+            </div>
+            <div class="p-3">
+                <p class="font-medium text-gray-800 text-sm">海边唯美落日</p>
+                <p class="text-xs text-grayText mt-1">安静休闲唯美风</p>
+            </div>
+        </div>
+
+        <!-- 模板6 -->
+        <div onclick="fillPrompt('深夜书房，灯光柔和，人物静坐沉思，安静文艺氛围感短片')" class="border border-gray-100 rounded-xl overflow-hidden card-hover cursor-pointer">
+            <div class="w-full h-40 bg-[#f1f5ff] flex items-center justify-center">
+                <video src="/media/ai_generated_video.mp4" autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+            </div>
+            <div class="p-3">
+                <p class="font-medium text-gray-800 text-sm">文艺静谧书房</p>
+                <p class="text-xs text-grayText mt-1">安静文艺情绪风</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+
+<!-- ========== 第三层嵌套弹窗：生成制作面板 ========== -->
+<div id="createModal" class="fixed left-1/2 top-1/2 w-[90%] max-w-lg bg-white rounded-2xl shadow-2xl z-50 hidden modal-fade-in overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+        <h4 class="font-semibold text-gray-800">AI影视生成进程</h4>
+        <button onclick="closeCreateModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div class="p-6">
+        <!-- 动态加载进度区域 -->
+        <div id="processBox" class="py-10 text-center">
+            <i class="fa-solid fa-circle-notch text-main text-4xl load-rotate"></i>
+            <p id="processText" class="mt-5 text-grayText text-flow">正在智能编写影视剧本...</p>
+            <!-- 进度条 -->
+            <div class="w-full h-2 bg-gray-100 rounded-full mt-6 overflow-hidden">
+                <div id="progressBar" class="h-full bg-main rounded-full transition-all duration-500" style="width:15%"></div>
+            </div>
+        </div>
+
+        <!-- 成品视频展示区域 -->
+        <div id="resultBox" class="hidden">
+            <p class="text-center text-green-500 font-medium mb-4"><i class="fa-solid fa-check-circle mr-2"></i>影视短片生成完成</p>
+            <video id="finalVideo" class="w-full rounded-xl shadow-sm" controls></video>
+            <button onclick="closeCreateModal()" class="w-full mt-5 py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition">
+                完成查看
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    // 全局DOM
+    const globalMask = document.getElementById('globalMask');
+    const templateModal = document.getElementById('templateModal');
+    const createModal = document.getElementById('createModal');
+    const userPrompt = document.getElementById('userPrompt');
+    const processBox = document.getElementById('processBox');
+    const resultBox = document.getElementById('resultBox');
+    const processText = document.getElementById('processText');
+    const progressBar = document.getElementById('progressBar');
+    const finalVideo = document.getElementById('finalVideo');
+
+    // 画面比例选择：默认 16:9（用户不点就用这个）
+    let selectedRatio = "16:9";
+    const ratioBtns = document.querySelectorAll('.ratio-btn');
+    function refreshRatioUI(){
+        ratioBtns.forEach(b=>{
+            const active = b.dataset.ratio === selectedRatio;
+            b.classList.toggle('bg-main', active);
+            b.classList.toggle('text-white', active);
+            b.classList.toggle('border-main', active);
+            b.classList.toggle('bg-white', !active);
+            b.classList.toggle('text-grayText', !active);
+            b.classList.toggle('border-gray-200', !active);
+        });
+    }
+    ratioBtns.forEach(b=> b.addEventListener('click', ()=>{
+        selectedRatio = b.dataset.ratio;
+        refreshRatioUI();
+    }));
+    refreshRatioUI();
+
+    // 打开模板弹窗
+    function openTemplateModal(){
+        globalMask.classList.remove('hidden');
+        templateModal.classList.remove('hidden');
+    }
+    // 关闭模板弹窗
+    function closeTemplateModal(){
+        globalMask.classList.add('hidden');
+        templateModal.classList.add('hidden');
+    }
+    // 模板填充提示词
+    function fillPrompt(text){
+        userPrompt.value = text;
+        closeTemplateModal();
+    }
+
+    // 打开生成弹窗
+    function openCreateModal(){
+        let content = userPrompt.value.trim();
+        if(!content){
+            alert("请填写影视创作描述，或前往模板库选用模板");
+            return;
+        }
+        // 重置状态
+        processBox.classList.remove('hidden');
+        resultBox.classList.add('hidden');
+        progressBar.style.width = "15%";
+        processText.innerText = "正在智能编写影视剧本...";
+
+        globalMask.classList.remove('hidden');
+        createModal.classList.remove('hidden');
+        startCreateVideo(content);
+    }
+    // 关闭生成弹窗
+    function closeCreateModal(){
+        globalMask.classList.add('hidden');
+        createModal.classList.add('hidden');
+    }
+
+    // 模拟动态进度 + 调用后端接口
+    async function startCreateVideo(prompt){
+        // 模拟分段进度动画
+        setTimeout(()=>{
+            progressBar.style.width = "40%";
+            processText.innerText = "拆分影视分镜画面中...";
+        },1500)
+        setTimeout(()=>{
+            progressBar.style.width = "65%";
+            processText.innerText = "AI渲染实拍视频素材...";
+        },3500)
+        setTimeout(()=>{
+            progressBar.style.width = "85%";
+            processText.innerText = "智能匹配人物配音台词...";
+        },5500)
+
+        try {
+            let res = await fetch("/generate",{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({prompt:prompt, ratio:selectedRatio})
+            })
+            if(!res.ok) throw new Error("生成失败，请检查后端服务");
+            progressBar.style.width = "100%";
+            processText.innerText = "音画合成渲染完成";
+            
+            let videoBlob = await res.blob();
+            let videoUrl = URL.createObjectURL(videoBlob);
+            finalVideo.src = videoUrl;
+
+            // 切换展示成品
+            setTimeout(()=>{
+                processBox.classList.add('hidden');
+                resultBox.classList.remove('hidden');
+            },800)
+        } catch (e) {
+            processText.innerText = `生成异常：${e.message}`;
+            processText.classList.remove('text-flow');
+            processText.classList.add('text-red-500');
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# 敏感凭证 —— 绝对不能上传
+.env
+
+# 构建产物 / 缓存
+__pycache__/
+*.pyc
+.idea/
+
+# 运行时生成的临时文件
+ui_scene_*.mp4
+ui_voice_*.mp3
+final_output_ui.mp4
